@@ -1,0 +1,11 @@
+:root{color-scheme:dark;font-family:system-ui,sans-serif;background:#0b0b12;color:#f4f3fa}
+*{box-sizing:border-box}body{margin:0}.wrap{width:min(760px,92vw);margin:38px auto}
+header{display:flex;gap:14px;align-items:center;margin-bottom:24px}.mark{width:48px;height:48px;border-radius:14px;background:#8b5cf6;display:grid;place-items:center;font-weight:900}
+h1,h2,p{margin:0}h1{font-size:25px}header p,.muted{color:#a8a5b7;font-size:13px;margin-top:4px}
+.panel{background:#151520;border:1px solid #302d40;border-radius:16px;padding:20px;margin:14px 0}
+h2{font-size:17px;margin-bottom:16px}label{display:block;font-size:13px;color:#c9c6d6;margin:12px 0}
+input{display:block;width:100%;margin-top:7px;padding:12px;border-radius:10px;border:1px solid #39364b;background:#0d0d15;color:white}
+button{border:0;border-radius:10px;padding:12px 16px;background:#8b5cf6;color:white;font-weight:700;cursor:pointer}
+button.secondary{background:#302b42}.section-title{display:flex;align-items:center;justify-content:space-between}
+.project{border:1px solid #343044;padding:13px;border-radius:12px;margin:9px 0}.project strong{display:block}.project small{color:#a8a5b7}
+#status{white-space:pre-wrap;overflow-wrap:anywhere;color:#c4b5fd;padding:12px}
