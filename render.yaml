@@ -1,0 +1,21 @@
+services:
+  - type: web
+    name: project-mcp
+    runtime: node
+    plan: starter
+    buildCommand: npm install && npm run build
+    startCommand: npm start
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: DATA_DIR
+        value: /var/data
+      - key: MCP_AUTH_TOKEN
+        sync: false
+      - key: PUBLIC_BASE_URL
+        sync: false
+    disk:
+      name: project-mcp-data
+      mountPath: /var/data
+      sizeGB: 10
