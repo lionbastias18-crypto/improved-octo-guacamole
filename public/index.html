@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Project MCP — ZIP Manager</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <main class="wrap">
+    <header><div class="mark">PM</div><div><h1>Project MCP</h1><p>Gestor de proyectos ZIP</p></div></header>
+    <section class="panel">
+      <h2>Conexión</h2>
+      <label>Bearer token<input id="token" type="password" autocomplete="off" placeholder="Pega tu token de acceso"></label>
+      <p class="muted">El token solo se mantiene en esta pestaña y no se guarda en el servidor.</p>
+    </section>
+    <section class="panel">
+      <h2>Importar proyecto</h2>
+      <label>Nombre del proyecto<input id="name" value="Mi proyecto"></label>
+      <label>Descripción<input id="description" placeholder="Opcional"></label>
+      <label>Archivo ZIP<input id="zip" type="file" accept=".zip,application/zip"></label>
+      <button id="upload">Crear proyecto y subir ZIP</button>
+    </section>
+    <section class="panel">
+      <div class="section-title"><h2>Proyectos</h2><button class="secondary" id="refresh">Actualizar</button></div>
+      <div id="projects" class="projects"><p class="muted">Introduce el token y pulsa Actualizar.</p></div>
+    </section>
+    <pre id="status" aria-live="polite"></pre>
+  </main>
+  <script src="/app.js"></script>
+</body>
+</html>
