@@ -1,11 +1,12 @@
 import crypto from "node:crypto";
 import fs from "node:fs";
+import path from "node:path";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import {
   backupProject, createProject, createZip, extractZip, listFiles, listProjects,
   readFileText, readMeta, restoreBackup, searchCode, tempFilePath, writeFileText,
-  refreshStats, MAX_UPLOAD_BYTES
+  refreshStats, MAX_UPLOAD_BYTES, safeFilePath, safeProjectDir, writeMeta
 } from "./core.js";
 import type { EditPreview } from "./types.js";
 
@@ -60,7 +61,7 @@ export function registerTools(server: McpServer, publicBaseUrl: string) {
       await extractZip(temp, projectId);
       return result({ message: "Project imported", project: await readMeta(projectId) });
     } catch (e) {
-      if (projectId) await fs.promises.rm((await import("./core.js")).safeProjectDir(projectId), { recursive: true, force: true }).catch(() => {});
+      if (projectId) await fs.promises.rm(safeProjectDir(projectId), { recursive: true, force: true }).catch(() => {});
       return fail(e);
     } finally {
       if (temp) await fs.promises.rm(temp, { force: true }).catch(() => {});
@@ -156,9 +157,8 @@ export function registerTools(server: McpServer, publicBaseUrl: string) {
     project_id: z.string()
   }, async args => {
     try {
-      const fs = await import("node:fs");
-      const path = await import("node:path");
-      const dir = path.join((await import("./core.js")).BACKUPS_DIR, args.project_id);
+      const pathModule = await import("node:path");
+      const dir = pathModule.join((await import("./core.js")).BACKUPS_DIR, args.project_id);
       const entries = await fs.promises.readdir(dir).catch(() => []);
       return result(entries.sort().reverse());
     } catch (e) { return fail(e); }
@@ -172,6 +172,190 @@ export function registerTools(server: McpServer, publicBaseUrl: string) {
       const token = crypto.randomBytes(32).toString("hex");
       downloads.set(token, { path: zipPath, expires: Date.now() + 30 * 60 * 1000 });
       return result({ download_url: `${publicBaseUrl.replace(/\/$/, "")}/download/${token}`, expires_in_minutes: 30 });
+    } catch (e) { return fail(e); }
+  });
+
+  // Ten additional project-management tools.
+
+  server.tool("duplicate_project", "Duplicate a project and all its files into a new independent project workspace.", {
+    project_id: z.string(),
+    name: z.string().min(1).max(120).optional()
+  }, async args => {
+    let duplicateId = "";
+    try {
+      const source = await readMeta(args.project_id);
+      const duplicate = await createProject(args.name || `${source.name} (copy)`, source.description);
+      duplicateId = duplicate.id;
+      const sourceFiles = safeProjectDir(args.project_id) + "/files";
+      const targetFiles = safeProjectDir(duplicateId) + "/files";
+      await fs.promises.cp(sourceFiles, targetFiles, { recursive: true, errorOnExist: true });
+      return result({ message: "Project duplicated", project: await refreshStats(duplicateId) });
+    } catch (e) {
+      if (duplicateId) await fs.promises.rm(safeProjectDir(duplicateId), { recursive: true, force: true }).catch(() => {});
+      return fail(e);
+    }
+  });
+
+  server.tool("rename_project", "Change a project's display name without changing its ID or files.", {
+    project_id: z.string(),
+    name: z.string().trim().min(1).max(120)
+  }, async args => {
+    try {
+      const meta = await readMeta(args.project_id);
+      const previous_name = meta.name;
+      meta.name = args.name;
+      await writeMeta(meta);
+      return result({ message: "Project renamed", previous_name, project: await readMeta(args.project_id) });
+    } catch (e) { return fail(e); }
+  });
+
+  server.tool("update_project_description", "Update the description stored in a project's metadata.", {
+    project_id: z.string(),
+    description: z.string().max(1000)
+  }, async args => {
+    try {
+      const meta = await readMeta(args.project_id);
+      meta.description = args.description;
+      await writeMeta(meta);
+      return result({ message: "Project description updated", project: await readMeta(args.project_id) });
+    } catch (e) { return fail(e); }
+  });
+
+  server.tool("create_project_folder", "Create a folder inside a project. Existing folders are left unchanged.", {
+    project_id: z.string(),
+    path: z.string().trim().min(1).max(1000)
+  }, async args => {
+    try {
+      const folderPath = args.path.replace(/\\/g, "/").replace(/\/+$/, "");
+      if (!folderPath) throw new Error("Folder path is required");
+      const markerPath = safeFilePath(args.project_id, `${folderPath}/.mcp-folder-marker`);
+      await fs.promises.mkdir(path.dirname(markerPath), { recursive: true });
+      return result({ message: "Folder created", path: folderPath });
+    } catch (e) { return fail(e); }
+  });
+
+  server.tool("create_project_file", "Create a new UTF-8 file. Fails if a file already exists at that path.", {
+    project_id: z.string(),
+    path: z.string().min(1).max(1000),
+    content: z.string().max(2_000_000).optional()
+  }, async args => {
+    try {
+      const target = safeFilePath(args.project_id, args.path);
+      await fs.promises.mkdir(path.dirname(target), { recursive: true });
+      const backup_id = await backupProject(args.project_id);
+      await fs.promises.writeFile(target, args.content ?? "", { encoding: "utf8", flag: "wx" });
+      const project = await refreshStats(args.project_id);
+      return result({ message: "File created", path: args.path, backup_id, project });
+    } catch (e) { return fail(e); }
+  });
+
+  server.tool("delete_project_file", "Delete one file after creating a full project backup. Directories are not accepted.", {
+    project_id: z.string(),
+    path: z.string().min(1).max(1000)
+  }, async args => {
+    try {
+      const target = safeFilePath(args.project_id, args.path);
+      const stat = await fs.promises.stat(target);
+      if (!stat.isFile()) throw new Error("Path is not a file");
+      const backup_id = await backupProject(args.project_id);
+      await fs.promises.unlink(target);
+      const project = await refreshStats(args.project_id);
+      return result({ message: "File deleted", path: args.path, backup_id, project });
+    } catch (e) { return fail(e); }
+  });
+
+  server.tool("move_project_file", "Move or rename a file within a project. The destination must not already exist; a backup is created first.", {
+    project_id: z.string(),
+    source_path: z.string().min(1).max(1000),
+    destination_path: z.string().min(1).max(1000)
+  }, async args => {
+    try {
+      const source = safeFilePath(args.project_id, args.source_path);
+      const destination = safeFilePath(args.project_id, args.destination_path);
+      const stat = await fs.promises.stat(source);
+      if (!stat.isFile()) throw new Error("Source path is not a file");
+      await fs.promises.access(destination).then(() => { throw new Error("Destination already exists"); }).catch(error => {
+        if (error instanceof Error && error.message === "Destination already exists") throw error;
+      });
+      await fs.promises.mkdir(path.dirname(destination), { recursive: true });
+      const backup_id = await backupProject(args.project_id);
+      await fs.promises.rename(source, destination);
+      const project = await refreshStats(args.project_id);
+      return result({ message: "File moved", source_path: args.source_path, destination_path: args.destination_path, backup_id, project });
+    } catch (e) { return fail(e); }
+  });
+
+  server.tool("copy_project_file", "Copy a file within a project. The destination must not already exist; a backup is created first.", {
+    project_id: z.string(),
+    source_path: z.string().min(1).max(1000),
+    destination_path: z.string().min(1).max(1000)
+  }, async args => {
+    try {
+      const source = safeFilePath(args.project_id, args.source_path);
+      const destination = safeFilePath(args.project_id, args.destination_path);
+      const stat = await fs.promises.stat(source);
+      if (!stat.isFile()) throw new Error("Source path is not a file");
+      await fs.promises.mkdir(path.dirname(destination), { recursive: true });
+      const backup_id = await backupProject(args.project_id);
+      await fs.promises.copyFile(source, destination, fs.constants.COPYFILE_EXCL);
+      const project = await refreshStats(args.project_id);
+      return result({ message: "File copied", source_path: args.source_path, destination_path: args.destination_path, backup_id, project });
+    } catch (e) { return fail(e); }
+  });
+
+  server.tool("get_project_file_info", "Get metadata for one file without returning its contents.", {
+    project_id: z.string(),
+    path: z.string().min(1).max(1000)
+  }, async args => {
+    try {
+      const target = safeFilePath(args.project_id, args.path);
+      const stat = await fs.promises.stat(target);
+      if (!stat.isFile()) throw new Error("Path is not a file");
+      return result({
+        path: args.path,
+        size_bytes: stat.size,
+        extension: path.extname(args.path),
+        modified_at: stat.mtime.toISOString(),
+        created_at: stat.birthtime.toISOString(),
+        is_empty: stat.size === 0
+      });
+    } catch (e) { return fail(e); }
+  });
+
+  server.tool("compare_project_files", "Compare two UTF-8 files line by line and return a bounded list of differing line numbers.", {
+    project_id: z.string(),
+    left_path: z.string().min(1).max(1000),
+    right_path: z.string().min(1).max(1000)
+  }, async args => {
+    try {
+      const [left, right] = await Promise.all([
+        readFileText(args.project_id, args.left_path),
+        readFileText(args.project_id, args.right_path)
+      ]);
+      const leftLines = left.split(/\r?\n/);
+      const rightLines = right.split(/\r?\n/);
+      const totalLines = Math.max(leftLines.length, rightLines.length);
+      const changes: Array<{ line: number; left: string | null; right: string | null }> = [];
+      for (let index = 0; index < totalLines; index++) {
+        const a = leftLines[index] ?? null;
+        const b = rightLines[index] ?? null;
+        if (a !== b && changes.length < 100) changes.push({ line: index + 1, left: a, right: b });
+      }
+      let totalChanges = 0;
+      for (let index = 0; index < totalLines; index++) {
+        if ((leftLines[index] ?? null) !== (rightLines[index] ?? null)) totalChanges++;
+      }
+      return result({
+        identical: totalChanges === 0,
+        left_path: args.left_path,
+        right_path: args.right_path,
+        left_lines: leftLines.length,
+        right_lines: rightLines.length,
+        differing_line_count: totalChanges,
+        changes,
+        truncated: totalChanges > changes.length,
+        note: "Comparison is line-by-line; inserted lines can make later line numbers differ."
+      });
     } catch (e) { return fail(e); }
   });
 
