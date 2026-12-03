@@ -23,7 +23,7 @@ const AUTH0_ISSUER = process.env.AUTH0_ISSUER_BASE_URL
   ? `${process.env.AUTH0_ISSUER_BASE_URL.replace(/\/+$/, "")}/`
   : "";
 const AUTH0_AUDIENCE = process.env.AUTH0_AUDIENCE || "";
-const MCP_RESOURCE_URL = process.env.RESOURCE_SERVER_URL || `${PUBLIC_BASE_URL}/mcp`;
+const MCP_RESOURCE_URL = process.env.RESOURCE_SERVER_URL || PUBLIC_BASE_URL;
 const RESOURCE_METADATA_URL = `${PUBLIC_BASE_URL}/.well-known/oauth-protected-resource`;
 const AUTH0_JWKS = AUTH0_ISSUER
   ? createRemoteJWKSet(new URL(".well-known/jwks.json", AUTH0_ISSUER))
