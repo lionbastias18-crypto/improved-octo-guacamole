@@ -93,7 +93,12 @@ All project API endpoints except `/api/limits` require the legacy static Bearer 
 `list_project_files`, `read_project_file`, `search_project_code`,
 `edit_project_file`, `preview_project_edit`, `apply_project_edit`,
 `create_project_backup`, `restore_project_backup`, `get_project_history`,
-`export_project_zip`.
+`export_project_zip`, `duplicate_project`, `rename_project`,
+`update_project_description`, `create_project_folder`, `create_project_file`,
+`delete_project_file`, `move_project_file`, `copy_project_file`,
+`get_project_file_info`, `compare_project_files`.
+
+The additional tools support project duplication and metadata updates, folder and file creation, safe file deletion, moving and copying files, file metadata inspection, and line-by-line file comparison. File operations that overwrite, move, copy, or delete existing project data create a full-project backup first.
 
 ## Important limitations before production
 
