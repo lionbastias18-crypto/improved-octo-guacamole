@@ -43,10 +43,10 @@ npm run dev
 - `PUBLIC_BASE_URL`: public HTTPS service origin, e.g. `https://your-service.onrender.com`
 - `AUTH0_ISSUER_BASE_URL`: Auth0 tenant issuer, e.g. `https://your-tenant.us.auth0.com/` (keep the trailing slash)
 - `AUTH0_AUDIENCE`: exact Identifier of the Auth0 API created for this MCP server
-- `RESOURCE_SERVER_URL`: exact protected MCP resource URL; defaults to `PUBLIC_BASE_URL + /mcp`
+- `RESOURCE_SERVER_URL`: OAuth resource identifier; defaults to `PUBLIC_BASE_URL` and must match the Auth0 API Identifier
 - `MCP_AUTH_TOKEN`: legacy migration token; keep it private and rotate/remove only after OAuth has been verified
 
-The server publishes `GET /.well-known/oauth-protected-resource` with the Auth0 issuer and MCP resource URL. The MCP endpoint accepts Auth0 access tokens after validating signature, issuer, and audience against Auth0 JWKS. It also keeps the legacy static Bearer token temporarily so an existing connection is not unexpectedly locked out during migration.
+The server publishes `GET /.well-known/oauth-protected-resource` with the Auth0 issuer and resource identifier. The resource identifier must match the Auth0 API Identifier; the MCP transport endpoint remains `/mcp`. The MCP endpoint accepts Auth0 access tokens after validating signature, issuer, and audience against Auth0 JWKS. It also keeps the legacy static Bearer token temporarily so an existing connection is not unexpectedly locked out during migration.
 
 ### Auth0 tenant requirements
 
