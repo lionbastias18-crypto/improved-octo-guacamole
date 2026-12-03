@@ -4,9 +4,11 @@ on:
   push:
     branches:
       - feat/auth0-oauth-mcp
+      - feat/10-project-tools
   pull_request:
     branches:
       - fix/project-mcp-layout
+      - main
 
 jobs:
   build:
